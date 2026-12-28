@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#f5f5f7" />
+<title>个人作品集 · Portfolio</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --bg-elevated: #ffffff;
+    --ink: #1d1d1f;
+    --ink-secondary: #6e6e73;
+    --ink-tertiary: #86868b;
+    --line: rgba(0, 0, 0, 0.08);
+    --accent: #0071e3;
+    --card-w: 340px;
+    --card-h: 440px;
+    --radius: 22px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+                 "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--bg);
+  }
+
+  /* ---------- 开屏序幕 + 视差光晕 ---------- */
+  .intro {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(ellipse 70% 45% at 50% -10%, rgba(255,255,255,0.95), transparent 70%),
+      var(--bg);
+    transform: translateY(0);
+    transition: transform 1.15s cubic-bezier(0.76, 0, 0.24, 1);
+    will-change: transform;
+  }
+  .intro-mark {
+    font-size: clamp(34px, 5.2vw, 62px);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    color: var(--ink);
+    transition: transform 1.15s cubic-bezier(0.76, 0, 0.24, 1), opacity .75s ease;
+  }
+  .intro-mark span {
+    display: inline-block;
+    opacity: 0;
+    transform: translateY(14px);
+    animation: introRise .8s var(--ease) .12s forwards;
+  }
+  .intro-line {
+    margin-top: 26px;
+    width: 0;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--ink);
+    animation: introLine .8s var(--ease) .22s forwards;
+    transition: transform 1.15s cubic-bezier(0.76, 0, 0.24, 1), opacity .75s ease;
+  }
+  .intro.out { transform: translateY(100%); }
+  .intro.out .intro-mark,
+  .intro.out .intro-line {
+    transform: translateY(150%);
+    opacity: 0;
+  }
+  .intro.done { display: none; }
+  @keyframes introRise {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes introLine {
+    to { width: 72px; }
+  }
+
+  .ambient {
+    position: fixed;
+    inset: -12%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 70% 45% at 50% 6%, rgba(255,255,255,0.95), transparent 70%),
+      radial-gradient(ellipse 60% 40% at 50% 108%, rgba(0,113,227,0.05), transparent 70%);
+    opacity: 0;
+    transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(0.9);
+    transition: opacity 1.3s ease, transform 1.5s var(--ease);
+    will-change: transform, opacity;
+  }
+  body.revealed .ambient {
+    opacity: 1;
+    transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1);
+  }
+  .ambient.settled {
+    transition: opacity 1.3s ease, transform .65s ease-out;
+  }
+
+  /* ---------- 顶部导航 ---------- */
+  .topbar {
+    position: relative;
+    z-index: 30;
+    width: 100%;
+    height: 60px;
+    padding: 0 clamp(20px, 5vw, 56px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    background: rgba(245, 245, 247, 0.72);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .brand-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--ink);
+    display: inline-block;
+  }
+  .nav-links {
+    display: flex;
+    gap: 28px;
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+  .nav-links a {
+    color: inherit;
+    text-decoration: none;
+    transition: color .25s ease;
+  }
+  .nav-links a:hover { color: var(--ink); }
+
+  /* ---------- 中央标题与简介 ---------- */
+  .hero {
+    position: relative;
+    z-index: 20;
+    text-align: center;
+    padding: clamp(44px, 7vh, 84px) 24px 0;
+    pointer-events: none;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-tertiary);
+    margin-bottom: 16px;
+  }
+  .hero h1 {
+    font-size: clamp(40px, 6.2vw, 76px);
+    font-weight: 700;
+    letter-spacing: -0.045em;
+    line-height: 1.06;
+    background: linear-gradient(180deg, #1d1d1f 0%, #3a3a3c 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    margin: 18px auto 0;
+    max-width: 520px;
+    font-size: clamp(15px, 1.6vw, 19px);
+    line-height: 1.6;
+    font-weight: 400;
+    color: var(--ink-secondary);
+    letter-spacing: -0.01em;
+  }
+  /* 向下滑动 + 分层视差入场（位移越大，层次越靠前） */
+  .eyebrow, .hero h1, .hero p, .stage-wrap, .footer {
+    opacity: 0;
+    will-change: transform, opacity;
+  }
+  body.revealed .eyebrow   { animation: parallaxIn .95s var(--ease) .08s forwards; --from: -18px; }
+  body.revealed .hero h1   { animation: parallaxIn 1.05s var(--ease) .16s forwards; --from: -42px; }
+  body.revealed .hero p    { animation: parallaxIn 1.05s var(--ease) .26s forwards; --from: -30px; }
+  body.revealed .stage-wrap{ animation: parallaxIn 1.2s var(--ease) .34s forwards; --from: -76px; }
+  body.revealed .footer    { animation: parallaxIn 1s var(--ease) .52s forwards; --from: -22px; }
+  @keyframes parallaxIn {
+    from { opacity: 0; transform: translateY(var(--from, -30px)); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ---------- 卡片舞台 ---------- */
+  .stage-wrap {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 520px;
+    padding: clamp(12px, 3vh, 36px) 0 clamp(18px, 3vh, 32px);
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    height: calc(var(--card-h) + 80px);
+    perspective: 1800px;
+    perspective-origin: 50% 45%;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .stage.dragging { cursor: grabbing; }
+
+  .stage::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 34px;
+    width: min(420px, 60vw);
+    height: 26px;
+    transform: translateX(-50%);
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.16), transparent 70%);
+    filter: blur(8px);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .card {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--card-w);
+    height: var(--card-h);
+    margin-left: calc(var(--card-w) / -2);
+    margin-top: calc(var(--card-h) / -2);
+    transform-style: preserve-3d;
+    transition: transform .85s var(--ease), opacity .7s var(--ease), filter .7s var(--ease);
+    will-change: transform, opacity;
+  }
+  .stage.dragging .card { transition: none; }
+
+  .card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform .8s var(--ease);
+  }
+  .card.flipped .card-inner { transform: rotateY(180deg); }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow:
+      0 30px 60px -18px rgba(0, 0, 0, 0.22),
+      0 10px 24px -10px rgba(0, 0, 0, 0.10),
+      0 0 0 1px rgba(0, 0, 0, 0.05);
+    background: #fff;
+  }
+
+  /* 正面：占位艺术图 + 用户照片 */
+  .card-front {
+    cursor: pointer;
+  }
+  .art {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 28px;
+    color: #fff;
+    isolation: isolate;
+  }
+  .art::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    background: var(--art-bg);
+  }
+  .art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(circle at 22% 18%, rgba(255,255,255,0.38), transparent 45%),
+      linear-gradient(180deg, transparent 45%, rgba(0,0,0,0.32) 100%);
+  }
+  .art-shape {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.28);
+    pointer-events: none;
+  }
+  .art-shape.one { width: 240px; height: 240px; top: -70px; right: -60px; background: rgba(255,255,255,0.08); }
+  .art-shape.two { width: 150px; height: 150px; top: 60px; left: -50px; background: rgba(255,255,255,0.06); }
+  .art-index {
+    position: absolute;
+    top: 24px;
+    left: 26px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    opacity: 0.85;
+  }
+  .art-caption {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+    text-shadow: 0 1px 12px rgba(0,0,0,0.18);
+  }
+  .art-sub {
+    margin-top: 6px;
+    font-size: 12px;
+    opacity: 0.8;
+    letter-spacing: 0.04em;
+  }
+  .card-photo {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity .45s ease;
+    z-index: 1;
+  }
+  .card-photo.loaded { opacity: 1; }
+  .card-front .photo-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.42) 100%);
+    opacity: 0;
+    transition: opacity .45s ease;
+    pointer-events: none;
+  }
+  .card.has-photo .photo-shade { opacity: 1; }
+  .card.has-photo .art-caption,
+  .card.has-photo .art-sub {
+    position: relative;
+    z-index: 3;
+  }
+  .flip-hint {
+    position: absolute;
+    right: 22px;
+    bottom: 22px;
+    z-index: 4;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.22);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-size: 14px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity .5s var(--ease), transform .5s var(--ease);
+  }
+  .card.is-active .flip-hint { opacity: 1; transform: translateY(0); }
+
+  /* 背面：作品信息 */
+  .card-back {
+    transform: rotateY(180deg);
+    background: rgba(255,255,255,0.94);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    padding: 34px 30px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    border: 1px solid rgba(0,0,0,0.06);
+  }
+  .back-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-tertiary);
+    font-weight: 600;
+  }
+  .back-close {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0,0,0,0.05);
+    color: var(--ink-secondary);
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+  }
+  .back-close:hover { background: rgba(0,0,0,0.1); color: var(--ink); }
+  .back-body h3 {
+    font-size: 27px;
+    font-weight: 650;
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+    margin-bottom: 14px;
+  }
+  .back-body p {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--ink-secondary);
+  }
+  .back-meta {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 22px;
+  }
+  .tag {
+    font-size: 11px;
+    color: var(--ink-secondary);
+    background: rgba(0,0,0,0.045);
+    padding: 6px 11px;
+    border-radius: 999px;
+  }
+  .back-foot {
+    font-size: 12px;
+    color: var(--ink-tertiary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+  }
+
+  /* ---------- 控件 ---------- */
+  .controls {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    margin-top: 4px;
+  }
+  .arrow {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.8);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--ink);
+    font-size: 18px;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    transition: transform .25s var(--ease), background .25s ease, box-shadow .25s ease;
+  }
+  .arrow:hover {
+    background: #fff;
+    transform: scale(1.07);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.10);
+  }
+  .arrow:active { transform: scale(0.96); }
+  .counter {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.08em;
+    color: var(--ink-secondary);
+    min-width: 76px;
+    text-align: center;
+  }
+  .counter strong { color: var(--ink); font-weight: 600; }
+
+  .dots {
+    display: flex;
+    gap: 8px;
+    margin-top: 20px;
+    position: relative;
+    z-index: 20;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(0,0,0,0.18);
+    cursor: pointer;
+    padding: 0;
+    transition: width .4s var(--ease), background .35s ease;
+  }
+  .dot.active { width: 22px; background: var(--ink); }
+
+  /* ---------- 底部 ---------- */
+  .footer {
+    position: relative;
+    z-index: 20;
+    padding: 20px 24px 26px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-tertiary);
+    letter-spacing: 0.01em;
+  }
+  .footer a { color: var(--ink-secondary); text-decoration: none; }
+  .footer a:hover { color: var(--accent); }
+  .hint {
+    margin-top: 8px;
+    font-size: 11px;
+    color: rgba(134,134,139,0.75);
+  }
+
+  @media (max-width: 640px) {
+    :root { --card-w: 250px; --card-h: 330px; --radius: 18px; }
+    .stage-wrap { min-height: 430px; }
+    .stage { height: calc(var(--card-h) + 60px); }
+    .nav-links { gap: 18px; font-size: 12px; }
+    .hero { padding-top: 40px; }
+    .controls { gap: 16px; }
+    .back-body h3 { font-size: 22px; }
+    .card-back { padding: 24px 22px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .card, .card-inner, .intro, .intro-mark, .intro-line, .ambient,
+    .eyebrow, .hero h1, .hero p, .stage-wrap, .footer {
+      transition-duration: .01ms !important;
+      animation-duration: .01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="intro-mark" id="introMark"><span>你的名字</span></div>
+    <div class="intro-line"></div>
+  </div>
+  <div class="ambient" id="ambient"></div>
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot"></span><span id="brandName">你的名字</span></div>
+    <nav class="nav-links">
+      <a href="#works">作品</a>
+      <a href="#" id="contactLink">联系</a>
+    </nav>
+  </header>
+
+  <main id="works">
+    <section class="hero">
+      <div class="eyebrow" id="eyebrow">PORTFOLIO · 2026</div>
+      <h1 id="siteName">你的名字</h1>
+      <p id="siteIntro">用影像与设计，记录值得被看见的瞬间。<br>这里收藏着我的一些作品与灵感。</p>
+    </section>
+
+    <section class="stage-wrap">
+      <div class="stage" id="stage" aria-label="作品卡片轮播"></div>
+      <div class="controls">
+        <button class="arrow" id="prevBtn" aria-label="上一个作品">‹</button>
+        <div class="counter"><strong id="curNum">01</strong> / <span id="totalNum">07</span></div>
+        <button class="arrow" id="nextBtn" aria-label="下一个作品">›</button>
+      </div>
+      <div class="dots" id="dots" aria-label="作品导航"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="footerText">© 2026 你的名字</span> · <a id="mailLink" href="mailto:hello@example.com">hello@example.com</a>
+    <div class="hint">左右拖动 / 滑动切换作品 · 点击中间卡片翻面查看详情</div>
+  </footer>
+
+<script>
+/* ============================================================
+   配置区：修改这里即可替换网站名称、简介与作品信息
+   图片：把照片放到 images/ 目录，命名为 work-01.jpg ～ work-07.jpg
+   （也支持 .png / .webp，改下面 image 字段即可），留空则显示占位效果
+   ============================================================ */
+const SITE = {
+  brand: "你的名字",
+  eyebrow: "PORTFOLIO · 2026",
+  name: "你的名字",
+  intro: "用影像与设计，记录值得被看见的瞬间。<br>这里收藏着我的一些作品与灵感。",
+  email: "hello@example.com",
+  works: [
+    { title: "光影之间",   category: "摄影 · Photography", year: "2026", desc: "在自然光与建筑的交界处，捕捉安静而有力的瞬间。以极简构图呈现空间的呼吸感。", tags: ["建筑", "自然光"], image: "images/work-01.jpg", bg: "linear-gradient(145deg, #8ea9c4 0%, #4a6480 55%, #2c3e50 100%)" },
+    { title: "留白",       category: "设计 · Design",      year: "2026", desc: "减法是一种克制，也是一种表达。让内容成为主角，让界面退到恰到好处的位置。", tags: ["品牌", "界面"], image: "images/work-02.jpg", bg: "linear-gradient(145deg, #e6d7c3 0%, #c2a486 55%, #8c6d52 100%)" },
+    { title: "城市切片",   category: "影像 · Visual",      year: "2025", desc: "从街角到天际线，把日常的城市节奏切成一帧帧独立的画面，重新编排它们的秩序。", tags: ["街拍", "城市"], image: "images/work-03.jpg", bg: "linear-gradient(145deg, #9fb8ad 0%, #5f8377 55%, #35544a 100%)" },
+    { title: "静物诗",     category: "静物 · Still Life",  year: "2025", desc: "光线落在器物表面，质地与阴影悄悄对话。记录那些容易被忽略的日常之美。", tags: ["静物", "质感"], image: "images/work-04.jpg", bg: "linear-gradient(145deg, #e8c4c0 0%, #c58c8a 55%, #945e60 100%)" },
+    { title: "无垠",       category: "风景 · Landscape",   year: "2025", desc: "走向开阔的地方，让视线与地平线重合。关于远方、自由，以及一点点孤独。", tags: ["风景", "旅行"], image: "images/work-05.jpg", bg: "linear-gradient(145deg, #a9bdd9 0%, #6f8fb8 55%, #415c82 100%)" },
+    { title: "形态研究",   category: "实验 · Experiment",  year: "2024", desc: "色彩、比例与几何的反复试验。在秩序与偶然之间，寻找属于自己的视觉语言。", tags: ["几何", "色彩"], image: "images/work-06.jpg", bg: "linear-gradient(145deg, #cfc6d8 0%, #9a8dad 55%, #675a7a 100%)" },
+    { title: "未命名",     category: "正在进行 · Ongoing", year: "2024", desc: "一页尚未写完的章节。留给下一次出发，留给还没遇见的风景与想法。", tags: ["待续"], image: "images/work-07.jpg", bg: "linear-gradient(145deg, #d8d2c8 0%, #a8a095 55%, #706960 100%)" }
+  ]
+};
+
+/* ---------- 填充静态文案 ---------- */
+document.getElementById("brandName").textContent = SITE.brand;
+document.querySelector("#introMark span").textContent = SITE.brand;
+document.getElementById("eyebrow").textContent = SITE.eyebrow;
+document.getElementById("siteName").textContent = SITE.name;
+document.getElementById("siteIntro").innerHTML = SITE.intro;
+document.getElementById("footerText").textContent = "© " + new Date().getFullYear() + " " + SITE.brand;
+const mailLink = document.getElementById("mailLink");
+mailLink.textContent = SITE.email;
+mailLink.href = "mailto:" + SITE.email;
+document.getElementById("contactLink").addEventListener("click", (e) => {
+  e.preventDefault();
+  window.location.href = "mailto:" + SITE.email;
+});
+document.title = SITE.name + " · 个人作品集";
+
+/* ---------- 构建卡片 ---------- */
+const stage = document.getElementById("stage");
+const dotsBox = document.getElementById("dots");
+const works = SITE.works;
+const N = works.length;
+let active = 0;
+let flippedIndex = -1;
+
+document.getElementById("totalNum").textContent = String(N).padStart(2, "0");
+
+const pad = (n) => String(n + 1).padStart(2, "0");
+
+works.forEach((w, i) => {
+  const card = document.createElement("article");
+  card.className = "card";
+  card.dataset.index = i;
+  card.innerHTML = `
+    <div class="card-inner">
+      <div class="card-face card-front">
+        <div class="art" style="--art-bg:${w.bg}">
+          <span class="art-shape one"></span>
+          <span class="art-shape two"></span>
+          <span class="art-index">${pad(i)}</span>
+          <div class="art-caption">${w.title}</div>
+          <div class="art-sub">${w.category}</div>
+        </div>
+        <img class="card-photo" alt="${w.title}" loading="lazy" />
+        <div class="photo-shade"></div>
+        <div class="flip-hint">↻</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="back-top">
+          <span>${w.category}</span>
+          <button class="back-close" aria-label="翻回正面">×</button>
+        </div>
+        <div class="back-body">
+          <h3>${w.title}</h3>
+          <p>${w.desc}</p>
+          <div class="back-meta">${(w.tags || []).map(t => `<span class="tag">${t}</span>`).join("")}</div>
+        </div>
+        <div class="back-foot">
+          <span>${w.year}</span>
+          <span>${pad(i)} / ${String(N).padStart(2,"0")}</span>
+        </div>
+      </div>
+    </div>`;
+
+  const img = card.querySelector(".card-photo");
+  if (w.image) {
+    img.addEventListener("load", () => {
+      img.classList.add("loaded");
+      card.classList.add("has-photo");
+    });
+    img.src = w.image;
+  }
+
+  card.querySelector(".card-front").addEventListener("click", () => {
+    if (dragMoved) return;
+    if (i === active) {
+      flipCard(i);
+    } else {
+      goTo(i);
+    }
+  });
+  card.querySelector(".back-close").addEventListener("click", (e) => {
+    e.stopPropagation();
+    flipCard(-1);
+  });
+
+  stage.appendChild(card);
+
+  const dot = document.createElement("button");
+  dot.className = "dot";
+  dot.setAttribute("aria-label", "查看第 " + (i + 1) + " 个作品");
+  dot.addEventListener("click", () => goTo(i));
+  dotsBox.appendChild(dot);
+});
+
+const cards = Array.from(stage.querySelectorAll(".card"));
+const dots = Array.from(dotsBox.querySelectorAll(".dot"));
+
+function flipCard(i) {
+  flippedIndex = (flippedIndex === i) ? -1 : i;
+  cards.forEach((c, idx) => c.classList.toggle("flipped", idx === flippedIndex));
+}
+
+/* ---------- 3D 滑动 + 翻折排布 ---------- */
+function signedOffset(i) {
+  let d = i - active;
+  if (d > N / 2) d -= N;
+  if (d < -N / 2) d += N;
+  return d;
+}
+
+function layout() {
+  const spacing = window.innerWidth < 640 ? Math.min(150, window.innerWidth * 0.42) : Math.min(300, window.innerWidth * 0.26);
+  cards.forEach((card, i) => {
+    const d = signedOffset(i);
+    const ad = Math.abs(d);
+    const visible = ad <= 3;
+    const x = d === 0 ? 0 : Math.sign(d) * (spacing * 0.65 + (ad - 1) * spacing * 0.62);
+    const z = -ad * 130;
+    const rotY = -d * 30;
+    const scale = 1 - ad * 0.055;
+    const opacity = ad === 0 ? 1 : Math.max(0, 0.82 - (ad - 1) * 0.3);
+
+    card.style.transform = `translate3d(${x}px, 0px, ${z}px) rotateY(${rotY}deg) scale(${scale})`;
+    card.style.opacity = visible ? opacity : 0;
+    card.style.zIndex = String(30 - ad);
+    card.style.pointerEvents = visible && ad <= 2 ? "auto" : "none";
+    card.style.filter = ad === 0 ? "none" : `brightness(${1 - ad * 0.06})`;
+    card.classList.toggle("is-active", d === 0);
+  });
+
+  dots.forEach((dot, i) => dot.classList.toggle("active", i === active));
+  document.getElementById("curNum").textContent = pad(active);
+}
+
+function goTo(i) {
+  active = ((i % N) + N) % N;
+  flippedIndex = -1;
+  cards.forEach(c => c.classList.remove("flipped"));
+  layout();
+}
+
+/* ---------- 交互：按钮 / 键盘 / 滚轮 / 拖拽 ---------- */
+document.getElementById("prevBtn").addEventListener("click", () => goTo(active - 1));
+document.getElementById("nextBtn").addEventListener("click", () => goTo(active + 1));
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") goTo(active - 1);
+  else if (e.key === "ArrowRight") goTo(active + 1);
+  else if (e.key === "Escape" && flippedIndex !== -1) flipCard(-1);
+});
+
+let wheelLock = false;
+stage.addEventListener("wheel", (e) => {
+  const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  if (Math.abs(delta) < 12) return;
+  e.preventDefault();
+  if (wheelLock) return;
+  wheelLock = true;
+  goTo(active + (delta > 0 ? 1 : -1));
+  setTimeout(() => { wheelLock = false; }, 420);
+}, { passive: false });
+
+let pointerDown = false, startX = 0, startY = 0, dragMoved = false;
+stage.addEventListener("pointerdown", (e) => {
+  if (e.target.closest(".back-close")) return;
+  pointerDown = true;
+  startX = e.clientX;
+  startY = e.clientY;
+  dragMoved = false;
+  stage.classList.add("dragging");
+  stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener("pointermove", (e) => {
+  if (!pointerDown) return;
+  const dx = e.clientX - startX;
+  const dy = e.clientY - startY;
+  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) dragMoved = true;
+});
+function endDrag(e) {
+  if (!pointerDown) return;
+  pointerDown = false;
+  stage.classList.remove("dragging");
+  const dx = e.clientX - startX;
+  const dy = e.clientY - startY;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+    goTo(active + (dx < 0 ? 1 : -1));
+  }
+  setTimeout(() => { dragMoved = false; }, 60);
+}
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+
+window.addEventListener("resize", layout);
+layout();
+
+/* ---------- 向下滑动开屏动画 + 视差 ---------- */
+const intro = document.getElementById("intro");
+const ambient = document.getElementById("ambient");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function reveal() {
+  document.body.classList.add("revealed");
+  intro.classList.add("out");
+  setTimeout(() => {
+    intro.classList.add("done");
+    ambient.classList.add("settled");
+  }, 1200);
+}
+
+if (reduceMotion) {
+  intro.classList.add("done");
+  ambient.classList.add("settled");
+  document.body.classList.add("revealed");
+} else {
+  setTimeout(reveal, 950);
+}
+
+/* 指针移动时背景光晕轻微视差 */
+if (!reduceMotion) {
+  let raf = null;
+  window.addEventListener("pointermove", (e) => {
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      const nx = (e.clientX / window.innerWidth - 0.5) * 26;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 20;
+      ambient.style.setProperty("--px", nx.toFixed(1) + "px");
+      ambient.style.setProperty("--py", ny.toFixed(1) + "px");
+      raf = null;
+    });
+  }, { passive: true });
+}
+</script>
+</body>
+</html>
