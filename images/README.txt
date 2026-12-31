@@ -1,16 +1,20 @@
-把你的作品集照片放进这个 images 文件夹即可，无需改动代码。
+作品集图片目录（无需改动代码，替换同名文件即可更新）
 
-命名规则：
-  work-01.jpg
-  work-02.jpg
-  work-03.jpg
-  work-04.jpg
-  work-05.jpg
-  work-06.jpg
-  work-07.jpg
+当前使用的 9 张图片：
+  首页.png
+  搜索.png
+  购物车.png
+  作品-04.png
+  作品-05.png
+  作品-06.png
+  作品-07.png
+  作品-08.png
+  作品-09.png
 
-支持 .jpg / .png / .webp 格式（如果使用其他格式或文件名，
-请在 index.html 的 SITE.works 配置中把 image 字段改成对应路径）。
-
-放好图片后重新发布一次网站即可在线上看到更新。
-占位效果会在照片加载成功时自动被替换。
+说明：
+- 后 6 张目前是占位图（复制自前 3 张），直接把你的作品图按同名覆盖即可。
+  建议保持 16:9 左右的横版比例，页面会自动裁切填满卡片。
+- 想改名或增删作品，在 index.html 的 SITE.works 里对应增删一行：
+  { title: "作品名", image: "images/文件名.png" }
+- 支持 .png / .jpg / .webp 格式。
+- 修改后重新提交并推送到 GitHub，Cloudflare Pages 会自动重新部署上线。

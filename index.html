@@ -14,9 +14,9 @@
     --ink-tertiary: #86868b;
     --line: rgba(0, 0, 0, 0.08);
     --accent: #0071e3;
-    --card-w: 340px;
-    --card-h: 440px;
-    --radius: 22px;
+    --card-w: min(420px, 28vw, 36vh);
+    --card-h: calc(var(--card-w) * 9 / 16);
+    --radius: 14px;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
@@ -115,6 +115,10 @@
     transition: opacity 1.3s ease, transform .65s ease-out;
   }
 
+  /* 导航、主体、页脚都不可被压缩：否则窗口变矮时 flex 会先挤压顶栏，
+     导致按顶栏位置计算的舞台可用高度出现偏差 */
+  .topbar, .footer, main { flex-shrink: 0; }
+
   /* ---------- 顶部导航 ---------- */
   .topbar {
     position: relative;
@@ -161,7 +165,7 @@
     position: relative;
     z-index: 20;
     text-align: center;
-    padding: clamp(44px, 7vh, 84px) 24px 0;
+    padding: clamp(14px, 2.6vh, 36px) 24px 0;
     pointer-events: none;
   }
   .eyebrow {
@@ -170,10 +174,10 @@
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--ink-tertiary);
-    margin-bottom: 16px;
+    margin-bottom: 12px;
   }
   .hero h1 {
-    font-size: clamp(40px, 6.2vw, 76px);
+    font-size: clamp(30px, 4.2vw, 52px);
     font-weight: 700;
     letter-spacing: -0.045em;
     line-height: 1.06;
@@ -183,15 +187,15 @@
     -webkit-text-fill-color: transparent;
   }
   .hero p {
-    margin: 18px auto 0;
+    margin: 12px auto 0;
     max-width: 520px;
-    font-size: clamp(15px, 1.6vw, 19px);
+    font-size: clamp(13px, 1.5vw, 17px);
     line-height: 1.6;
     font-weight: 400;
     color: var(--ink-secondary);
     letter-spacing: -0.01em;
   }
-  /* 向下滑动 + 分层视差入场（位移越大，层次越靠前） */
+  /* 向下滑动 + 分层视差入场 */
   .eyebrow, .hero h1, .hero p, .stage-wrap, .footer {
     opacity: 0;
     will-change: transform, opacity;
@@ -206,7 +210,7 @@
     to   { opacity: 1; transform: translateY(0); }
   }
 
-  /* ---------- 卡片舞台 ---------- */
+  /* ---------- 卡片舞台：俯视的 3D 对折卡片椭圆环 ---------- */
   .stage-wrap {
     flex: 1;
     position: relative;
@@ -214,15 +218,22 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 520px;
-    padding: clamp(12px, 3vh, 36px) 0 clamp(18px, 3vh, 32px);
+    padding: 4px 0 8px;
   }
-  .stage {
+  .stage-view {
     position: relative;
     width: 100%;
-    height: calc(var(--card-h) + 80px);
-    perspective: 1800px;
-    perspective-origin: 50% 45%;
+    height: 480px;               /* 由 JS 按缩放后的椭圆环高度设置 */
+  }
+  .stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 480px;               /* 由 JS 按椭圆环的透视包围盒自适应 */
+    perspective: 1200px;         /* 由 JS 按卡片尺寸调整 */
+    perspective-origin: 50% 50%;
+    transform-origin: 50% 0;
     touch-action: pan-y;
     cursor: grab;
     user-select: none;
@@ -230,241 +241,145 @@
   }
   .stage.dragging { cursor: grabbing; }
 
-  .stage::after {
-    content: "";
+  /* 椭圆轨道：由 JS 按真实透视投影绘制，用来读出完整的环形 */
+  .orbit {
     position: absolute;
     left: 50%;
-    bottom: 34px;
-    width: min(420px, 60vw);
-    height: 26px;
-    transform: translateX(-50%);
-    background: radial-gradient(ellipse at center, rgba(0,0,0,0.16), transparent 70%);
-    filter: blur(8px);
-    z-index: 0;
+    top: 50%;
+    overflow: visible;
     pointer-events: none;
+    z-index: 0;
+  }
+  .orbit path {
+    fill: rgba(0, 0, 0, 0.011);
+    stroke: rgba(0, 0, 0, 0.045);
+    stroke-width: 1;
   }
 
-  .card {
+  /* 定位壳：负责把卡片放到椭圆轨道上，并按朝向调整姿态 */
+  .slot {
     position: absolute;
-    top: 50%;
     left: 50%;
+    top: 50%;
     width: var(--card-w);
     height: var(--card-h);
     margin-left: calc(var(--card-w) / -2);
     margin-top: calc(var(--card-h) / -2);
     transform-style: preserve-3d;
-    transition: transform .85s var(--ease), opacity .7s var(--ease), filter .7s var(--ease);
-    will-change: transform, opacity;
+    will-change: transform;
+    --shade: 0;                  /* 对折程度 0~1，由 JS 逐帧更新 */
+    --leaf-a: 0;                 /* 折叠时单扇叶片投影的透明度，由 JS 驱动 */
+    --leaf-b: 0;
+    --seam: 0.75px;              /* 两扇在折痕处互相搭接的一点宽度，避免缩放后出现 1px 亮缝 */
   }
-  .stage.dragging .card { transition: none; }
 
-  .card-inner {
-    position: relative;
-    width: 100%;
-    height: 100%;
+  /* 对折卡片：左右两扇共用中间折痕，各自显示原图的左/右半边；
+     展平时两扇拼回完整的一张图，折叠时形成立体的 V 形 */
+  .fold {
+    position: absolute;
+    inset: 0;
     transform-style: preserve-3d;
-    transition: transform .8s var(--ease);
+    pointer-events: none;
   }
-  .card.flipped .card-inner { transform: rotateY(180deg); }
-
-  .card-face {
+  .leaf {
+    position: absolute;
+    top: 0;
+    width: calc(50% + var(--seam));
+    height: 100%;
+    overflow: hidden;
+    background: #e3e3e8;
+    /* 不隐藏背面：卡片背脊朝向圆心后，后排卡片会以背面朝向镜头 */
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+    pointer-events: auto;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    will-change: transform;
+  }
+  /* 只要卡片处于折叠状态才给叶片加投影；展平时完全移除 box-shadow，
+     避免透明阴影影响两半拼合处的抗锯齿而产生细缝 */
+  .slot.has-fold-shadow .leaf {
+    box-shadow:
+      0 26px 46px -24px rgba(0, 0, 0, var(--leaf-a, 0)),
+      0 8px 18px -10px rgba(0, 0, 0, var(--leaf-b, 0));
+  }
+  /* 展平卡片的一层整体投影：单一矩形投在卡片正后方，接缝处完全连续 */
+  .backshadow {
     position: absolute;
     inset: 0;
     border-radius: var(--radius);
-    overflow: hidden;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
     box-shadow:
-      0 30px 60px -18px rgba(0, 0, 0, 0.22),
-      0 10px 24px -10px rgba(0, 0, 0, 0.10),
-      0 0 0 1px rgba(0, 0, 0, 0.05);
-    background: #fff;
-  }
-
-  /* 正面：占位艺术图 + 用户照片 */
-  .card-front {
-    cursor: pointer;
-  }
-  .art {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 28px;
-    color: #fff;
-    isolation: isolate;
-  }
-  .art::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -2;
-    background: var(--art-bg);
-  }
-  .art::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background:
-      radial-gradient(circle at 22% 18%, rgba(255,255,255,0.38), transparent 45%),
-      linear-gradient(180deg, transparent 45%, rgba(0,0,0,0.32) 100%);
-  }
-  .art-shape {
-    position: absolute;
-    border-radius: 50%;
-    border: 1px solid rgba(255,255,255,0.28);
+      0 44px 72px -28px rgba(0, 0, 0, 0.46),
+      0 14px 28px -14px rgba(0, 0, 0, 0.24);
     pointer-events: none;
+    opacity: 0;
+    transform: translateZ(-2px);
+    will-change: transform, opacity;
   }
-  .art-shape.one { width: 240px; height: 240px; top: -70px; right: -60px; background: rgba(255,255,255,0.08); }
-  .art-shape.two { width: 150px; height: 150px; top: 60px; left: -50px; background: rgba(255,255,255,0.06); }
-  .art-index {
+  .leaf-left {
+    left: 0;
+    transform-origin: calc(100% - var(--seam)) 50%;   /* 折痕在卡片正中 */
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
+  .leaf-right {
+    right: 0;
+    transform-origin: var(--seam) 50%;     /* 折痕在卡片正中 */
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+  .leaf img {
     position: absolute;
-    top: 24px;
-    left: 26px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.16em;
-    opacity: 0.85;
-  }
-  .art-caption {
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.25;
-    text-shadow: 0 1px 12px rgba(0,0,0,0.18);
-  }
-  .art-sub {
-    margin-top: 6px;
-    font-size: 12px;
-    opacity: 0.8;
-    letter-spacing: 0.04em;
-  }
-  .card-photo {
-    position: absolute;
-    inset: 0;
-    width: 100%;
+    top: 0;
     height: 100%;
+    width: var(--card-w);        /* 两扇都按整张卡宽显示同一张图，各自只露出其中一半 */
+    max-width: none;
     object-fit: cover;
-    opacity: 0;
-    transition: opacity .45s ease;
-    z-index: 1;
+    display: block;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
   }
-  .card-photo.loaded { opacity: 1; }
-  .card-front .photo-shade {
+  .leaf-left img { left: 0; }
+  .leaf-right img { right: 0; }
+
+  /* 每张卡是双面同图的对折卡：背面朝向镜头的一叶显示另一侧的半幅并水平镜像，
+     这样从背面看过去又翻回正向——无论正看还是背看，两扇拼在一起都是同一张完整图片，
+     而不是镜像的第二张；纸背略微降饱和、提亮，作为远处置于后方的柔和纸感 */
+  .leaf.is-back img {
+    opacity: 0.94;
+    filter: saturate(0.66) brightness(1.03) contrast(0.97);
+  }
+  .leaf-left.is-back img { left: auto; right: 0; transform: scaleX(-1); }
+  .leaf-right.is-back img { right: auto; left: 0; transform: scaleX(-1); }
+
+  /* 折叠时沿折痕压暗、外缘微亮，给对折的明暗层次 */
+  .leaf::after {
+    content: "";
     position: absolute;
     inset: 0;
-    z-index: 2;
-    background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,0.42) 100%);
-    opacity: 0;
-    transition: opacity .45s ease;
     pointer-events: none;
+    opacity: calc(var(--shade) * 0.72);
   }
-  .card.has-photo .photo-shade { opacity: 1; }
-  .card.has-photo .art-caption,
-  .card.has-photo .art-sub {
-    position: relative;
-    z-index: 3;
+  .leaf-left::after {
+    background: linear-gradient(to left,
+      rgba(8, 10, 18, 0.44) 0%, rgba(8, 10, 18, 0.13) 24%,
+      rgba(255, 255, 255, 0.03) 58%, rgba(255, 255, 255, 0.10) 100%);
   }
-  .flip-hint {
-    position: absolute;
-    right: 22px;
-    bottom: 22px;
-    z-index: 4;
-    width: 30px; height: 30px;
-    border-radius: 50%;
-    background: rgba(255,255,255,0.22);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    display: grid;
-    place-items: center;
-    color: #fff;
-    font-size: 14px;
-    opacity: 0;
-    transform: translateY(6px);
-    transition: opacity .5s var(--ease), transform .5s var(--ease);
-  }
-  .card.is-active .flip-hint { opacity: 1; transform: translateY(0); }
-
-  /* 背面：作品信息 */
-  .card-back {
-    transform: rotateY(180deg);
-    background: rgba(255,255,255,0.94);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
-    padding: 34px 30px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    border: 1px solid rgba(0,0,0,0.06);
-  }
-  .back-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 11px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--ink-tertiary);
-    font-weight: 600;
-  }
-  .back-close {
-    width: 28px; height: 28px;
-    border-radius: 50%;
-    border: none;
-    background: rgba(0,0,0,0.05);
-    color: var(--ink-secondary);
-    font-size: 16px;
-    line-height: 1;
-    cursor: pointer;
-    transition: background .2s ease, color .2s ease;
-  }
-  .back-close:hover { background: rgba(0,0,0,0.1); color: var(--ink); }
-  .back-body h3 {
-    font-size: 27px;
-    font-weight: 650;
-    letter-spacing: -0.03em;
-    line-height: 1.25;
-    margin-bottom: 14px;
-  }
-  .back-body p {
-    font-size: 14px;
-    line-height: 1.75;
-    color: var(--ink-secondary);
-  }
-  .back-meta {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-top: 22px;
-  }
-  .tag {
-    font-size: 11px;
-    color: var(--ink-secondary);
-    background: rgba(0,0,0,0.045);
-    padding: 6px 11px;
-    border-radius: 999px;
-  }
-  .back-foot {
-    font-size: 12px;
-    color: var(--ink-tertiary);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-top: 1px solid var(--line);
-    padding-top: 18px;
+  .leaf-right::after {
+    background: linear-gradient(to right,
+      rgba(8, 10, 18, 0.44) 0%, rgba(8, 10, 18, 0.13) 24%,
+      rgba(255, 255, 255, 0.03) 58%, rgba(255, 255, 255, 0.10) 100%);
   }
 
   /* ---------- 控件 ---------- */
   .controls {
     position: relative;
-    z-index: 20;
+    z-index: 40;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 24px;
-    margin-top: 4px;
+    margin-top: 6px;
   }
   .arrow {
     width: 44px; height: 44px;
@@ -500,9 +415,9 @@
   .dots {
     display: flex;
     gap: 8px;
-    margin-top: 20px;
+    margin-top: 10px;
     position: relative;
-    z-index: 20;
+    z-index: 40;
   }
   .dot {
     width: 6px; height: 6px;
@@ -519,7 +434,7 @@
   .footer {
     position: relative;
     z-index: 20;
-    padding: 20px 24px 26px;
+    padding: 12px 24px 14px;
     text-align: center;
     font-size: 12px;
     color: var(--ink-tertiary);
@@ -528,24 +443,20 @@
   .footer a { color: var(--ink-secondary); text-decoration: none; }
   .footer a:hover { color: var(--accent); }
   .hint {
-    margin-top: 8px;
+    margin-top: 7px;
     font-size: 11px;
     color: rgba(134,134,139,0.75);
   }
 
   @media (max-width: 640px) {
-    :root { --card-w: 250px; --card-h: 330px; --radius: 18px; }
-    .stage-wrap { min-height: 430px; }
-    .stage { height: calc(var(--card-h) + 60px); }
+    :root { --card-w: min(64vw, 280px); --radius: 12px; }
     .nav-links { gap: 18px; font-size: 12px; }
-    .hero { padding-top: 40px; }
+    .hero { padding-top: 18px; }
     .controls { gap: 16px; }
-    .back-body h3 { font-size: 22px; }
-    .card-back { padding: 24px 22px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .card, .card-inner, .intro, .intro-mark, .intro-line, .ambient,
+    .leaf, .intro, .intro-mark, .intro-line, .ambient,
     .eyebrow, .hero h1, .hero p, .stage-wrap, .footer {
       transition-duration: .01ms !important;
       animation-duration: .01ms !important;
@@ -577,10 +488,14 @@
     </section>
 
     <section class="stage-wrap">
-      <div class="stage" id="stage" aria-label="作品卡片轮播"></div>
+      <div class="stage-view" id="stageView">
+        <div class="stage" id="stage" aria-label="作品卡片 3D 对折椭圆环画廊">
+          <svg class="orbit" id="orbit" aria-hidden="true"><path id="orbitPath"></path></svg>
+        </div>
+      </div>
       <div class="controls">
         <button class="arrow" id="prevBtn" aria-label="上一个作品">‹</button>
-        <div class="counter"><strong id="curNum">01</strong> / <span id="totalNum">07</span></div>
+        <div class="counter"><strong id="curNum">01</strong> / <span id="totalNum">09</span></div>
         <button class="arrow" id="nextBtn" aria-label="下一个作品">›</button>
       </div>
       <div class="dots" id="dots" aria-label="作品导航"></div>
@@ -589,14 +504,17 @@
 
   <footer class="footer">
     <span id="footerText">© 2026 你的名字</span> · <a id="mailLink" href="mailto:hello@example.com">hello@example.com</a>
-    <div class="hint">左右拖动 / 滑动切换作品 · 点击中间卡片翻面查看详情</div>
+    <div class="hint">左右拖动 · 滚轮 · ← → 将卡片收回圆环、旋转并抽出下一张 · 点击卡片直接切换</div>
   </footer>
 
 <script>
 /* ============================================================
-   配置区：修改这里即可替换网站名称、简介与作品信息
-   图片：把照片放到 images/ 目录，命名为 work-01.jpg ～ work-07.jpg
-   （也支持 .png / .webp，改下面 image 字段即可），留空则显示占位效果
+   配置区：修改这里即可替换网站名称、简介与作品图片
+   图片：把照片放进 images/ 目录，然后在 works 里加一行
+   { title: "作品名", image: "images/文件名.png" }
+   每张卡片是一张对折卡：左右两扇各显示同一张图片的一半，
+   展平时拼成完整图片；增删 works 会自动改变环上的卡片数量
+   与均分角度，无需改动 CSS。
    ============================================================ */
 const SITE = {
   brand: "你的名字",
@@ -605,13 +523,15 @@ const SITE = {
   intro: "用影像与设计，记录值得被看见的瞬间。<br>这里收藏着我的一些作品与灵感。",
   email: "hello@example.com",
   works: [
-    { title: "光影之间",   category: "摄影 · Photography", year: "2026", desc: "在自然光与建筑的交界处，捕捉安静而有力的瞬间。以极简构图呈现空间的呼吸感。", tags: ["建筑", "自然光"], image: "images/work-01.jpg", bg: "linear-gradient(145deg, #8ea9c4 0%, #4a6480 55%, #2c3e50 100%)" },
-    { title: "留白",       category: "设计 · Design",      year: "2026", desc: "减法是一种克制，也是一种表达。让内容成为主角，让界面退到恰到好处的位置。", tags: ["品牌", "界面"], image: "images/work-02.jpg", bg: "linear-gradient(145deg, #e6d7c3 0%, #c2a486 55%, #8c6d52 100%)" },
-    { title: "城市切片",   category: "影像 · Visual",      year: "2025", desc: "从街角到天际线，把日常的城市节奏切成一帧帧独立的画面，重新编排它们的秩序。", tags: ["街拍", "城市"], image: "images/work-03.jpg", bg: "linear-gradient(145deg, #9fb8ad 0%, #5f8377 55%, #35544a 100%)" },
-    { title: "静物诗",     category: "静物 · Still Life",  year: "2025", desc: "光线落在器物表面，质地与阴影悄悄对话。记录那些容易被忽略的日常之美。", tags: ["静物", "质感"], image: "images/work-04.jpg", bg: "linear-gradient(145deg, #e8c4c0 0%, #c58c8a 55%, #945e60 100%)" },
-    { title: "无垠",       category: "风景 · Landscape",   year: "2025", desc: "走向开阔的地方，让视线与地平线重合。关于远方、自由，以及一点点孤独。", tags: ["风景", "旅行"], image: "images/work-05.jpg", bg: "linear-gradient(145deg, #a9bdd9 0%, #6f8fb8 55%, #415c82 100%)" },
-    { title: "形态研究",   category: "实验 · Experiment",  year: "2024", desc: "色彩、比例与几何的反复试验。在秩序与偶然之间，寻找属于自己的视觉语言。", tags: ["几何", "色彩"], image: "images/work-06.jpg", bg: "linear-gradient(145deg, #cfc6d8 0%, #9a8dad 55%, #675a7a 100%)" },
-    { title: "未命名",     category: "正在进行 · Ongoing", year: "2024", desc: "一页尚未写完的章节。留给下一次出发，留给还没遇见的风景与想法。", tags: ["待续"], image: "images/work-07.jpg", bg: "linear-gradient(145deg, #d8d2c8 0%, #a8a095 55%, #706960 100%)" }
+    { title: "首页",   image: "images/首页.png" },
+    { title: "搜索",   image: "images/搜索.png" },
+    { title: "购物车", image: "images/购物车.png" },
+    { title: "作品 04", image: "images/作品-04.png" },
+    { title: "作品 05", image: "images/作品-05.png" },
+    { title: "作品 06", image: "images/作品-06.png" },
+    { title: "作品 07", image: "images/作品-07.png" },
+    { title: "作品 08", image: "images/作品-08.png" },
+    { title: "作品 09", image: "images/作品-09.png" }
   ]
 };
 
@@ -631,189 +551,603 @@ document.getElementById("contactLink").addEventListener("click", (e) => {
 });
 document.title = SITE.name + " · 个人作品集";
 
-/* ---------- 构建卡片 ---------- */
+/* ---------- 构建对折图片卡片（每张卡 = 左右两扇叶子） ---------- */
 const stage = document.getElementById("stage");
+const stageView = document.getElementById("stageView");
+const stageWrap = document.querySelector(".stage-wrap");
+const topbarBox = document.querySelector(".topbar");
+const heroBox = document.querySelector(".hero");
+const controlsBox = document.querySelector(".controls");
+const footerBox = document.querySelector(".footer");
+const orbit = document.getElementById("orbit");
+const orbitPath = document.getElementById("orbitPath");
 const dotsBox = document.getElementById("dots");
 const works = SITE.works;
 const N = works.length;
-let active = 0;
-let flippedIndex = -1;
+const TAU = Math.PI * 2;
+let dragMoved = false;   // 刚结束一次拖动时，抑制随之而来的 click
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 document.getElementById("totalNum").textContent = String(N).padStart(2, "0");
-
 const pad = (n) => String(n + 1).padStart(2, "0");
 
+const items = [];
+const dots = [];
+
 works.forEach((w, i) => {
-  const card = document.createElement("article");
-  card.className = "card";
-  card.dataset.index = i;
-  card.innerHTML = `
-    <div class="card-inner">
-      <div class="card-face card-front">
-        <div class="art" style="--art-bg:${w.bg}">
-          <span class="art-shape one"></span>
-          <span class="art-shape two"></span>
-          <span class="art-index">${pad(i)}</span>
-          <div class="art-caption">${w.title}</div>
-          <div class="art-sub">${w.category}</div>
-        </div>
-        <img class="card-photo" alt="${w.title}" loading="lazy" />
-        <div class="photo-shade"></div>
-        <div class="flip-hint">↻</div>
-      </div>
-      <div class="card-face card-back">
-        <div class="back-top">
-          <span>${w.category}</span>
-          <button class="back-close" aria-label="翻回正面">×</button>
-        </div>
-        <div class="back-body">
-          <h3>${w.title}</h3>
-          <p>${w.desc}</p>
-          <div class="back-meta">${(w.tags || []).map(t => `<span class="tag">${t}</span>`).join("")}</div>
-        </div>
-        <div class="back-foot">
-          <span>${w.year}</span>
-          <span>${pad(i)} / ${String(N).padStart(2,"0")}</span>
-        </div>
-      </div>
-    </div>`;
+  const slot = document.createElement("figure");
+  slot.className = "slot";
+  slot.dataset.index = i;
 
-  const img = card.querySelector(".card-photo");
-  if (w.image) {
-    img.addEventListener("load", () => {
-      img.classList.add("loaded");
-      card.classList.add("has-photo");
-    });
-    img.src = w.image;
-  }
+  const fold = document.createElement("div");
+  fold.className = "fold";
 
-  card.querySelector(".card-front").addEventListener("click", () => {
+  const back = document.createElement("div");
+  back.className = "backshadow";
+  fold.appendChild(back);
+
+  const makeLeaf = (side) => {
+    const leaf = document.createElement("div");
+    leaf.className = "leaf leaf-" + side;
+    const img = document.createElement("img");
+    img.draggable = false;
+    img.decoding = "async";
+    img.alt = side === "left" ? (w.title || "作品 " + pad(i)) : "";
+    if (w.image) img.src = encodeURI(w.image);
+    leaf.appendChild(img);
+    fold.appendChild(leaf);
+    return leaf;
+  };
+  const left = makeLeaf("left");
+  const right = makeLeaf("right");
+
+  slot.appendChild(fold);
+  stage.appendChild(slot);
+  items.push({ slot, left, right, back });
+
+  slot.addEventListener("click", () => {
     if (dragMoved) return;
-    if (i === active) {
-      flipCard(i);
-    } else {
-      goTo(i);
-    }
+    select(i);
   });
-  card.querySelector(".back-close").addEventListener("click", (e) => {
-    e.stopPropagation();
-    flipCard(-1);
-  });
-
-  stage.appendChild(card);
 
   const dot = document.createElement("button");
   dot.className = "dot";
   dot.setAttribute("aria-label", "查看第 " + (i + 1) + " 个作品");
-  dot.addEventListener("click", () => goTo(i));
+  dot.addEventListener("click", () => select(i));
   dotsBox.appendChild(dot);
+  dots.push(dot);
 });
 
-const cards = Array.from(stage.querySelectorAll(".card"));
-const dots = Array.from(dotsBox.querySelectorAll(".dot"));
+/* ---------- 3D 椭圆环、对折与“抽出展示”参数 ---------- */
+const ELEV = 50;            // 俯视角（度）：以俯视为主，配合更深的椭圆让前后排产生明显近大远小
+const RATIO = 0.46;         // 世界坐标纵深半径 / 水平半径；投影后椭圆高宽比约 0.35
+const LEAN = 18;            // 环上卡片朝俯视镜头后仰的角度（度）
+const RING = 1.24;          // 椭圆环水平半径与卡宽之比
+const FOLD_OPEN = 0.25;     // 两侧卡片 1/4 打开（两扇夹角 45°）
+const FOLD_MAX = (1 - FOLD_OPEN) * 90;   // 每扇相对展平最多折 67.5°
+const FOLD_SIGN = 1;        // 叶片朝卡片外侧折开：折脊（背脊）收向圆心，两扇朝环外张开
+const CAM_DIST = 0.94;      // 相机到环前缘卡平面的距离（卡宽倍数）：越小透视越强，后排收得越小
+const RING_DIM_SCALE = 0.76;    // 展示卡抽出时，环上其余卡片缩小到的比例
+const RING_DIM_OPACITY = 0.52;  // 展示卡抽出时，环上其余卡片保留的不透明度比例
+const HERO_W_RATIO = 0.86;      // 展示卡最大宽度占可用宽度的比例（窄屏由宽度决定大小，同时给环留出露出的边）
+const HERO_RING_RATIO = 0.90;   // 展示卡宽度不超过缩小后环宽的 90%，保证四周仍能看到环
+const OMEGA_DRAW = 14;          // 抽出展示的临界阻尼弹簧刚度：越大越快（约 0.6s 到位）
+const OMEGA_RETURN = 24;        // 收回圆环的弹簧刚度：略快，约 0.35s 到位
+const OMEGA_DRAG = 28;          // 拖动开始时收回展示卡的弹簧刚度
 
-function flipCard(i) {
-  flippedIndex = (flippedIndex === i) ? -1 : i;
-  cards.forEach((c, idx) => c.classList.toggle("flipped", idx === flippedIndex));
+const G = {
+  Rx: 0, Rz: 0, cw: 0, ch: 0, sinE: 0, cosE: 0, P: 1200, fit: 1, halfSpan: 0,
+  heroScale: 1, heroY: 0
+};
+
+let angle = 0;              // 连续角度（单位：卡片数）；旋转动画与拖动都作用于它
+let target = 0;             // 最终要停到的整数角度（即要抽出展示的那张卡）
+let pull = 1;               // 中央卡片“抽出”程度 0~1：1 = 已抽到镜头前展示，0 = 在环内
+let phase = "idle";         // idle 展示中 | return 收回中 | spin 旋转中 | draw 抽出中 | drag 拖动中
+let snap = null;            // 旋转缓动 { from, to, t0, dur }
+let spring = null;          // 抽出/收回弹簧 { target, omega, v, last }
+let rafId = null;
+
+function smoothstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }
 
-/* ---------- 3D 滑动 + 翻折排布 ---------- */
-function signedOffset(i) {
-  let d = i - active;
+// 把差值环绕到 (-N/2, N/2]，让每张卡总取最近的一侧
+function wrapIndex(d) {
+  d = ((d % N) + N) % N;
   if (d > N / 2) d -= N;
-  if (d < -N / 2) d += N;
   return d;
 }
 
-function layout() {
-  const spacing = window.innerWidth < 640 ? Math.min(150, window.innerWidth * 0.42) : Math.min(300, window.innerWidth * 0.26);
-  cards.forEach((card, i) => {
-    const d = signedOffset(i);
-    const ad = Math.abs(d);
-    const visible = ad <= 3;
-    const x = d === 0 ? 0 : Math.sign(d) * (spacing * 0.65 + (ad - 1) * spacing * 0.62);
-    const z = -ad * 130;
-    const rotY = -d * 30;
-    const scale = 1 - ad * 0.055;
-    const opacity = ad === 0 ? 1 : Math.max(0, 0.82 - (ad - 1) * 0.3);
+/* 卡片在椭圆环上的环上姿态（不含抽出偏移） */
+function ringPose(d, g) {
+  const th = (d * TAU) / N;
+  const sinTh = Math.sin(th);
+  const cosTh = Math.cos(th);
+  const z = g.Rz * cosTh;
+  const foldT = smoothstep(0, 0.72, Math.abs(d));
+  return {
+    x: g.Rx * sinTh,
+    y: z * g.sinE,
+    depth: z * g.cosE,
+    yaw: (th * 180) / Math.PI,          // 沿椭圆径向摆放：正面朝向环外、背面与折脊朝向圆心
+    phi: FOLD_MAX * foldT,              // 每扇对折角：中央 0°，两侧 67.5°
+    foldT,
+    lean: LEAN,                         // 环上卡片统一后仰角；抽出时在 poseFor 中归零
+    scale: 1,
+    // 越靠环的后方越通透：前半圈与两侧基本不透明，转到后方后快速淡出成淡淡的纸影
+    opacity: 0.16 + 0.84 * smoothstep(-0.85, 0.55, cosTh)
+  };
+}
 
-    card.style.transform = `translate3d(${x}px, 0px, ${z}px) rotateY(${rotY}deg) scale(${scale})`;
-    card.style.opacity = visible ? opacity : 0;
-    card.style.zIndex = String(30 - ad);
-    card.style.pointerEvents = visible && ad <= 2 ? "auto" : "none";
-    card.style.filter = ad === 0 ? "none" : `brightness(${1 - ad * 0.06})`;
-    card.classList.toggle("is-active", d === 0);
+/* 某张卡相对中央位置 d 的最终姿态：
+   - 最靠近中央的那张叠加“抽出”因子 e：沿机位方向被提出圆环、摆正，并在成相平面 z=0 上等比放大；
+     抽到终点时 depth = 0、lean = 0、yaw = 0，透视比恒为 1，因此展示卡完全没有透视变形。
+   - 其余环上卡片由 dip 驱动：展示卡越靠前，它们越小、越淡；收回时又平滑恢复原尺寸与亮度。
+   - e 与 dip 都经过 smoothstep，并配合对数缩放，让“透视 → 正视”的过渡起止柔和、放大速度均匀。 */
+function poseFor(d, g, pullAmt) {
+  const r = ringPose(d, g);
+  const p = Math.max(0, Math.min(1, pullAmt));
+  const eRaw = p * (1 - smoothstep(0, 0.44, Math.abs(d)));
+  const e = smoothstep(0, 1, eRaw);
+  const dip = smoothstep(0, 1, p);
+  const rest = 1 - e;
+  const heroScale = Math.exp(Math.log(Math.max(1, g.heroScale)) * e);
+  const ringScale = 1 - (1 - RING_DIM_SCALE) * dip * rest;
+  // 环上卡片随 dip 淡出；被抽出的那张在 e 刚起步时就不再参与淡出，
+  // 让它尽早以完全不透明的状态出现（半透明叠加还能避免两扇拼合处出现 1px 接缝）
+  const fadeT = Math.max(0, 1 - e / 0.24);
+  const ringFade = 1 - (1 - RING_DIM_OPACITY) * dip * fadeT * fadeT;
+  return {
+    ...r,
+    e,
+    dip,
+    x: r.x * rest,
+    y: r.y + (g.heroY - r.y) * e,
+    depth: r.depth * rest,
+    yaw: r.yaw * rest,
+    lean: LEAN * rest,
+    scale: heroScale * ringScale,
+    opacity: (r.opacity + (1 - r.opacity) * e) * ringFade
+  };
+}
+
+/* 把卡片局部坐标点按 CSS 变换顺序投影到舞台平面：
+   scale → rotateX(lean) → rotateY(yaw) → translate → perspective */
+function projectLocal(px, py, pz, pose, g) {
+  const lx = px * pose.scale;
+  const ly = py * pose.scale;
+  const lz = pz * pose.scale;
+  const lr = (pose.lean * Math.PI) / 180;
+  const sinL = Math.sin(lr);
+  const cosL = Math.cos(lr);
+  const y1 = ly * cosL - lz * sinL;
+  const z1 = ly * sinL + lz * cosL;
+  const yr = (pose.yaw * Math.PI) / 180;
+  const sinY = Math.sin(yr);
+  const cosY = Math.cos(yr);
+  const x2 = lx * cosY + z1 * sinY;
+  const z2 = -lx * sinY + z1 * cosY;
+  const X = pose.x + x2;
+  const Y = pose.y + y1;
+  const Z = pose.depth + z2;
+  const mag = g.P / (g.P - Z);
+  return [X * mag, Y * mag];
+}
+
+/* 把一组姿态的叶片轮廓投影到舞台平面，求包围盒（局部坐标） */
+function bboxFor(g, getPose) {
+  const a = g.cw / 2;
+  const b = g.ch / 2;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const pose = getPose(wrapIndex(i), i);
+    const pr = (pose.phi * Math.PI) / 180;
+    const fc = Math.cos(pr);
+    const fs = Math.sin(pr);
+    // 两扇叶子：折痕边（局部 x=0）与外缘（局部 x=±a，向外折后 z=+a·sinφ）；展平时还包含四角
+    const corners = [
+      [0, -b, 0], [0, b, 0],
+      [-a * fc, -b, FOLD_SIGN * a * fs], [-a * fc, b, FOLD_SIGN * a * fs],
+      [ a * fc, -b, FOLD_SIGN * a * fs], [ a * fc, b, FOLD_SIGN * a * fs]
+    ];
+    for (let k = 0; k < corners.length; k++) {
+      const pt = projectLocal(corners[k][0], corners[k][1], corners[k][2], pose, g);
+      if (pt[0] < x0) x0 = pt[0];
+      if (pt[0] > x1) x1 = pt[0];
+      if (pt[1] < y0) y0 = pt[1];
+      if (pt[1] > y1) y1 = pt[1];
+    }
+  }
+  return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 };
+}
+
+function measure() {
+  const first = items[0];
+  const cw = first ? first.slot.offsetWidth : 300;
+  const ch = first ? first.slot.offsetHeight : (cw * 9) / 16;
+
+  const Rx = cw * RING;
+  const Rz = Rx * RATIO;
+  const rad = (ELEV * Math.PI) / 180;
+  const sinE = Math.sin(rad);
+  const cosE = Math.cos(rad);
+
+  // 相机放在环前缘卡平面前方 CAM_DIST 个卡宽处；P 是从世界原点量起的透视距离
+  const P = cw * CAM_DIST + Rz * cosE;
+  const gBase = { Rx, Rz, cw, ch, sinE, cosE, P, heroScale: 1, heroY: 0 };
+
+  const padX = 16, padY = 12;
+  const availW = Math.max(240, stage.clientWidth - 12);
+
+  // 舞台纵向可用高度：顶栏 + 标题区 + 舞台区上内边距之外，再扣除控件、圆点、页脚与舞台下内边距
+  const wrapStyle = getComputedStyle(stageWrap);
+  const topOffset =
+    topbarBox.offsetHeight + heroBox.offsetHeight + (parseFloat(wrapStyle.paddingTop) || 0);
+  const controlsMargin = controlsBox ? (parseFloat(getComputedStyle(controlsBox).marginTop) || 0) : 0;
+  const dotsMargin = dotsBox ? (parseFloat(getComputedStyle(dotsBox).marginTop) || 0) : 0;
+  const reserve =
+    (parseFloat(wrapStyle.paddingBottom) || 0) +
+    (controlsBox ? controlsBox.offsetHeight + controlsMargin : 50) +
+    (dotsBox ? dotsBox.offsetHeight + dotsMargin : 16) +
+    (footerBox ? footerBox.offsetHeight : 70) + 4;
+  const availH = Math.max(240, window.innerHeight - topOffset - reserve);
+
+  // 1) 先单独适配圆环本身：展示卡抽出时环上的卡片会缩小，所以环不需要为展示卡的尺寸让位
+  const ringFull = bboxFor(gBase, (d) => ringPose(d, gBase));
+  const ringDim = bboxFor(gBase, (d) => ({ ...ringPose(d, gBase), scale: RING_DIM_SCALE }));
+  const fitWBase = Math.min(1, availW / (ringFull.w + padX * 2));
+  const fitH = availH / (ringFull.h + padY * 2);
+  const ringFitBase = Math.min(1, fitWBase, fitH);
+
+  // 展示卡中心与缩小后的环同心，避免上下错位挤占纵向空间
+  const heroY = (ringDim.y0 + ringDim.y1) / 2;
+  const aspect = ch / cw;   // 16:9
+
+  // 2) 在可用宽高内把展示卡放到最大：高度由纵向预算决定，宽度受限时按 16:9 反推高度
+  const heroHDesired = Math.min(availH, availW * HERO_W_RATIO * aspect);
+  //    如果按基准适配的环在展示卡放大后会被完全挡住，就把环适度放大（允许左右轻微出画），
+  //    保证缩小后的环宽仍不小于展示卡宽 / HERO_RING_RATIO，让环始终能从卡片四周露出来
+  const fitVis = (heroHDesired / aspect / HERO_RING_RATIO) / ringDim.w;
+  const ringFit = Math.min(1, fitH, Math.max(ringFitBase, fitVis));
+  const heroWidthCap = Math.min(availW * HERO_W_RATIO, ringDim.w * ringFit * HERO_RING_RATIO);
+  let heroH = Math.min(availH, heroWidthCap * aspect);
+  let heroScale = 1;
+  let composed = null;
+  for (let iter = 0; iter < 6; iter++) {
+    heroScale = Math.max(1, heroH / (ch * ringFit));
+    const gTry = { ...gBase, heroScale, heroY };
+    composed = bboxFor(gTry, (d) => poseFor(d, gTry, 1));
+    // 上下各留 padY 的空白；超出时说明展示卡高于可用高度，直接扣减展示卡高度
+    const overH = Math.max(0, (composed.h + padY * 2) * ringFit - availH);
+    if (overH < 0.05) break;
+    heroH = Math.max(ch * 0.5, heroH - overH);
+  }
+
+  const g = { ...gBase, heroScale, heroY, fit: ringFit };
+  composed = bboxFor(g, (d) => poseFor(d, g, 1));
+  const fit = ringFit * Math.min(
+    1,
+    availH / Math.max(1, (composed.h + padY * 2) * ringFit)
+  );
+  g.fit = fit;
+
+  const minY = composed.y0;
+  const maxY = composed.y1;
+  // 舞台自身以透视原点为中心，但内容上下并不对称，裁剪掉空白，只保留内容实际占用的高度
+  const contentMinY = minY - padY;
+  const contentMaxY = maxY + padY;
+  const contentH = contentMaxY - contentMinY;
+  const halfSpan = Math.max(Math.abs(minY), Math.abs(maxY)) + padY;
+
+  Object.assign(G, { ...g, fit, halfSpan });
+  stage.style.height = Math.round(2 * halfSpan) + "px";
+  stage.style.top = (-(halfSpan + contentMinY) * fit).toFixed(2) + "px";
+  stage.style.perspective = Math.round(P) + "px";
+  stage.style.transform = `scale(${fit.toFixed(4)})`;
+  stageView.style.height = Math.round(contentH * fit) + "px";
+
+  /* 轨道椭圆：按相同透视公式采样，画在卡片脚下的“地面”上 */
+  const svgW = Math.max(320, stage.clientWidth);
+  orbit.setAttribute("viewBox", `${-svgW / 2} ${-halfSpan} ${svgW} ${2 * halfSpan}`);
+  orbit.style.width = svgW + "px";
+  orbit.style.height = 2 * halfSpan + "px";
+  orbit.style.marginLeft = -svgW / 2 + "px";
+  orbit.style.marginTop = -halfSpan + "px";
+  let path = "";
+  const steps = 96;
+  for (let k = 0; k <= steps; k++) {
+    const th = (k / steps) * TAU;
+    const z = Rz * Math.cos(th);
+    const x = Rx * Math.sin(th);
+    const mag = P / (P - z * cosE);
+    path += (k === 0 ? "M" : "L") + (x * mag).toFixed(1) + " " + (z * sinE * mag).toFixed(1);
+  }
+  orbitPath.setAttribute("d", path + "Z");
+}
+
+function render() {
+  let frontIdx = 0, best = Infinity;
+  // 展示卡抽出时轨道线也一起变淡，让视觉重心完全落到中央卡片上
+  orbit.style.opacity = (1 - 0.55 * smoothstep(0, 1, Math.max(0, Math.min(1, pull)))).toFixed(3);
+
+  items.forEach((item, i) => {
+    const d = wrapIndex(i - angle);
+    const pose = poseFor(d, G, pull);
+    const { phi, foldT, e } = pose;
+
+    const { slot, left, right, back } = item;
+    slot.style.transform =
+      `translate3d(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px, ${pose.depth.toFixed(2)}px) ` +
+      `rotateY(${pose.yaw.toFixed(2)}deg) rotateX(${pose.lean.toFixed(2)}deg) scale(${pose.scale.toFixed(4)})`;
+    slot.style.zIndex = String(Math.round(1000 + pose.depth + e * 3000));
+    slot.classList.toggle("is-pulled", e > 0.001);
+    slot.style.setProperty("--shade", foldT.toFixed(3));
+    slot.classList.toggle("has-fold-shadow", foldT > 0.05);
+    // 展平时用整体投影（无接缝）；折起后过渡到各扇叶片自己的投影
+    const foldShadow = Math.max(0, Math.min(1, (foldT - 0.2) / 0.5));
+    slot.style.setProperty("--leaf-a", (0.34 * foldShadow).toFixed(3));
+    slot.style.setProperty("--leaf-b", (0.16 * foldShadow).toFixed(3));
+    back.style.opacity = (Math.max(0, 1 - foldT * 2.2) * pose.opacity).toFixed(3);
+    // 两扇沿折痕朝卡片外侧折开：折脊留在圆心一侧（背脊朝向圆心），叶片朝环外张开
+    // FOLD_SIGN = 1 时左扇 rotateY(+φ)、右扇 rotateY(-φ)，两扇自由边都向局部 +z（环外）抬起
+    left.style.transform = `rotateY(${(FOLD_SIGN * phi).toFixed(2)}deg)`;
+    right.style.transform = `rotateY(${(-FOLD_SIGN * phi).toFixed(2)}deg)`;
+
+    // 判断每扇叶片是否背对镜头：背对的一叶改为显示另一侧的半幅镜像（双面同图），
+    // 两扇都叠加上整卡按远近设置的透明度
+    const cl = Math.cos((pose.lean * Math.PI) / 180);
+    const yr = (pose.yaw * Math.PI) / 180;
+    const cy = Math.cos(yr), sy = Math.sin(yr);
+    const pr = (phi * Math.PI) / 180;
+    const cp = Math.cos(pr), sp = Math.sin(pr);
+    left.classList.toggle("is-back", cl * cp * cy - FOLD_SIGN * sp * sy < 0);
+    right.classList.toggle("is-back", cl * cp * cy + FOLD_SIGN * sp * sy < 0);
+    left.style.opacity = pose.opacity.toFixed(3);
+    right.style.opacity = pose.opacity.toFixed(3);
+
+    const ad = Math.abs(d);
+    if (ad < best) { best = ad; frontIdx = i; }
   });
 
-  dots.forEach((dot, i) => dot.classList.toggle("active", i === active));
-  document.getElementById("curNum").textContent = pad(active);
+  items.forEach((item, i) => item.slot.classList.toggle("is-active", i === frontIdx));
+  dots.forEach((dot, i) => dot.classList.toggle("active", i === frontIdx));
+  document.getElementById("curNum").textContent = pad(frontIdx);
 }
 
-function goTo(i) {
-  active = ((i % N) + N) % N;
-  flippedIndex = -1;
-  cards.forEach(c => c.classList.remove("flipped"));
-  layout();
+/* ---------- 切换编排：收回卡片 → 圆环旋转 → 抽出新卡片 ---------- */
+const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+function spinDur(dist) {
+  return reduceMotion ? 1 : Math.min(1350, 540 + 440 * Math.sqrt(dist));
 }
 
-/* ---------- 交互：按钮 / 键盘 / 滚轮 / 拖拽 ---------- */
-document.getElementById("prevBtn").addEventListener("click", () => goTo(active - 1));
-document.getElementById("nextBtn").addEventListener("click", () => goTo(active + 1));
+/* 抽出/收回用临界阻尼弹簧驱动（解析解，任意帧率稳定，且中途打断时速度连续，不会顿挫） */
+function drivePull(to, omega) {
+  if (reduceMotion) {
+    pull = to;
+    spring = null;
+    return true;
+  }
+  spring = {
+    target: to,
+    omega,
+    v: spring ? spring.v : 0,
+    last: performance.now()
+  };
+  return false;
+}
+
+function frame(now) {
+  rafId = null;
+  if (spring) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - spring.last) / 1000));
+    spring.last = now;
+    const w = spring.omega;
+    const a = pull - spring.target;          // 相对目标的位移
+    const b = spring.v + w * a;              // 临界阻尼解析解系数
+    const decay = Math.exp(-w * dt);
+    pull = spring.target + (a + b * dt) * decay;
+    spring.v = (b - w * (a + b * dt)) * decay;
+    if (Math.abs(pull - spring.target) < 0.0012 && Math.abs(spring.v) < 0.012) {
+      pull = spring.target;
+      spring = null;
+      if (phase === "return") startSpin(target);
+      else if (phase === "draw") phase = "idle";
+    }
+  }
+  if (snap) {
+    const t = Math.max(0, Math.min(1, (now - snap.t0) / snap.dur));
+    angle = snap.from + (snap.to - snap.from) * easeInOut(t);
+    if (t >= 1) {
+      angle = snap.to;
+      snap = null;
+      startDraw();
+    }
+  }
+  render();
+  if (!rafId && (snap || spring)) rafId = requestAnimationFrame(frame);
+}
+
+function kick() {
+  if (!rafId) rafId = requestAnimationFrame(frame);
+}
+
+/* 圆环从当前角度转到整数 to */
+function startSpin(to) {
+  target = to;
+  const dist = Math.abs(to - angle);
+  if (dist < 0.0005) {
+    angle = to;
+    startDraw();
+    return;
+  }
+  snap = { from: angle, to, t0: performance.now(), dur: spinDur(dist) };
+  phase = "spin";
+  kick();
+}
+
+/* 把停在前方的卡片抽出圆环：向镜头平移、摆正并等比放大，同时环上其他卡片缩小淡出 */
+function startDraw() {
+  phase = "draw";
+  if (drivePull(1, OMEGA_DRAW)) phase = "idle";
+  kick();
+}
+
+/* 切换目标：先把当前展示的卡片收回环内，再旋转到 to，最后抽出新卡片 */
+function goTo(to) {
+  to = Math.round(to);
+  if (phase === "drag") { target = to; return; }
+  if (to === target) return;
+  target = to;
+  if (phase === "spin") {
+    // 旋转途中再次切换：从当前角度连续接管，改道新的目标
+    const dist = Math.abs(to - angle);
+    if (dist < 0.0005) { angle = to; snap = null; startDraw(); }
+    else snap = { from: angle, to, t0: performance.now(), dur: spinDur(dist) };
+    return;
+  }
+  if (phase === "return") return;       // 收回完成后会直接旋向最新的 target
+  if (pull > 0.001 || spring) {         // idle / draw：先把展示卡收回圆环
+    phase = "return";
+    if (drivePull(0, OMEGA_RETURN)) startSpin(target);
+    else kick();
+  } else {
+    startSpin(to);
+  }
+}
+
+function step(dir) {
+  if (phase === "drag") return;
+  goTo(target + dir);
+}
+
+function select(i) {
+  const base = phase === "idle" ? Math.round(angle) : target;
+  const k = Math.round((base - i) / N);
+  goTo(i + k * N);
+}
+
+/* ---------- 交互：拖动 / 按钮 / 滚轮 / 键盘 ---------- */
+document.getElementById("prevBtn").addEventListener("click", () => step(-1));
+document.getElementById("nextBtn").addEventListener("click", () => step(1));
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "ArrowLeft") goTo(active - 1);
-  else if (e.key === "ArrowRight") goTo(active + 1);
-  else if (e.key === "Escape" && flippedIndex !== -1) flipCard(-1);
+  if (e.key === "ArrowLeft") step(-1);
+  else if (e.key === "ArrowRight") step(1);
 });
 
 let wheelLock = false;
 stage.addEventListener("wheel", (e) => {
   const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-  if (Math.abs(delta) < 12) return;
+  if (Math.abs(delta) < 10) return;
   e.preventDefault();
   if (wheelLock) return;
   wheelLock = true;
-  goTo(active + (delta > 0 ? 1 : -1));
-  setTimeout(() => { wheelLock = false; }, 420);
+  step(delta > 0 ? 1 : -1);
+  setTimeout(() => { wheelLock = false; }, 380);
 }, { passive: false });
 
-let pointerDown = false, startX = 0, startY = 0, dragMoved = false;
+/* 左右拖动：展示卡先收回圆环，卡片跟着手指/鼠标沿椭圆轨道转动；
+   松手后惯性吸附到最近的一张，再把那张从环中抽出放大展示 */
+let pointerDown = false, startX = 0, startY = 0, startAngle = 0, moved = false;
+let lastT = 0, vel = 0;
+
+function stepPx() {
+  return Math.max(70, G.cw * 0.58);          // 滑动多少像素 ≈ 转过一张卡
+}
+
+function retractForDrag() {
+  if (spring && spring.target === 0) { spring.omega = OMEGA_DRAG; kick(); return; }
+  if (pull <= 0.001 && !spring) return;
+  drivePull(0, OMEGA_DRAG);
+  kick();
+}
+
 stage.addEventListener("pointerdown", (e) => {
-  if (e.target.closest(".back-close")) return;
+  if (e.button !== undefined && e.button !== 0) return;
   pointerDown = true;
+  dragMoved = false;
+  moved = false;
   startX = e.clientX;
   startY = e.clientY;
-  dragMoved = false;
+  startAngle = angle;
+  lastT = performance.now();
+  vel = 0;
   stage.classList.add("dragging");
-  stage.setPointerCapture(e.pointerId);
 });
-stage.addEventListener("pointermove", (e) => {
+
+window.addEventListener("pointermove", (e) => {
   if (!pointerDown) return;
+  if (!moved) {
+    if (Math.abs(e.clientX - startX) <= 6 && Math.abs(e.clientY - startY) <= 6) return;
+    moved = true;
+    dragMoved = true;
+    // 接管当前动作：停掉旋转/抽出，从此刻的位置与角度继续跟手
+    snap = null;
+    phase = "drag";
+    startX = e.clientX;
+    startY = e.clientY;
+    startAngle = angle;
+    lastT = performance.now();
+    vel = 0;
+    retractForDrag();
+  }
   const dx = e.clientX - startX;
-  const dy = e.clientY - startY;
-  if (Math.abs(dx) > 8 || Math.abs(dy) > 8) dragMoved = true;
+  const next = startAngle - dx / stepPx();   // 往左滑 → 环向前转
+  const now = performance.now();
+  const dt = Math.max(1, now - lastT);
+  const inst = Math.max(-0.02, Math.min(0.02, (next - angle) / dt));   // 瞬时速度：卡/毫秒
+  vel = vel * 0.65 + inst * 0.35;
+  angle = next;
+  lastT = now;
+  render();
 });
-function endDrag(e) {
+
+function endDrag() {
   if (!pointerDown) return;
   pointerDown = false;
   stage.classList.remove("dragging");
-  const dx = e.clientX - startX;
-  const dy = e.clientY - startY;
-  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-    goTo(active + (dx < 0 ? 1 : -1));
+  if (!moved) return;
+  // 甩得快就顺势多滑一点，再吸附到最近的整数位
+  const glide = Math.max(-1, Math.min(1, vel * 110));
+  const to = Math.round(angle + glide);
+  target = to;
+  if (spring && spring.target === 0) {
+    // 展示卡还在收回途中：等它归位后由 frame() 接续旋转
+    phase = "return";
+    kick();
+  } else if (pull > 0.001 || spring) {
+    phase = "return";
+    if (drivePull(0, OMEGA_RETURN)) startSpin(to);
+    else kick();
+  } else {
+    startSpin(to);
   }
   setTimeout(() => { dragMoved = false; }, 60);
 }
-stage.addEventListener("pointerup", endDrag);
-stage.addEventListener("pointercancel", endDrag);
+window.addEventListener("pointerup", endDrag);
+window.addEventListener("pointercancel", endDrag);
 
-window.addEventListener("resize", layout);
-layout();
+/* 尺寸变化时等浏览器完成一次布局后再重新适配，避免用到旧尺寸下的中间状态 */
+let resizeRaf = null;
+window.addEventListener("resize", () => {
+  if (resizeRaf) cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = null;
+      measure();
+      render();
+    });
+  });
+});
+measure();
+render();
 
 /* ---------- 向下滑动开屏动画 + 视差 ---------- */
 const intro = document.getElementById("intro");
 const ambient = document.getElementById("ambient");
-const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function reveal() {
   document.body.classList.add("revealed");
