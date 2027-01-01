@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#f5f5f7" />
-<title>个人作品集 · Portfolio</title>
+<title>个人作品集</title>
 <style>
   :root {
     --bg: #f5f5f7;
@@ -115,66 +115,19 @@
     transition: opacity 1.3s ease, transform .65s ease-out;
   }
 
-  /* 导航、主体、页脚都不可被压缩：否则窗口变矮时 flex 会先挤压顶栏，
-     导致按顶栏位置计算的舞台可用高度出现偏差 */
-  .topbar, .footer, main { flex-shrink: 0; }
+  /* 标题区、主体都不可被压缩：否则窗口变矮时 flex 会先挤压标题，
+     导致按标题位置计算的舞台可用高度出现偏差 */
+  main, .hero { flex-shrink: 0; }
+  /* 主体占满标题以外的全部高度，舞台组在剩余空间里垂直居中，短内容也不会堆在顶部 */
+  main { flex: 1; display: flex; flex-direction: column; }
 
-  /* ---------- 顶部导航 ---------- */
-  .topbar {
-    position: relative;
-    z-index: 30;
-    width: 100%;
-    height: 60px;
-    padding: 0 clamp(20px, 5vw, 56px);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    background: rgba(245, 245, 247, 0.72);
-    border-bottom: 1px solid var(--line);
-  }
-  .brand {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-  }
-  .brand-dot {
-    width: 9px; height: 9px; border-radius: 50%;
-    background: var(--ink);
-    display: inline-block;
-  }
-  .nav-links {
-    display: flex;
-    gap: 28px;
-    font-size: 13px;
-    color: var(--ink-secondary);
-  }
-  .nav-links a {
-    color: inherit;
-    text-decoration: none;
-    transition: color .25s ease;
-  }
-  .nav-links a:hover { color: var(--ink); }
-
-  /* ---------- 中央标题与简介 ---------- */
+  /* ---------- 中央标题 ---------- */
   .hero {
     position: relative;
     z-index: 20;
     text-align: center;
-    padding: clamp(14px, 2.6vh, 36px) 24px 0;
+    padding: clamp(18px, 3.6vh, 46px) 24px 0;
     pointer-events: none;
-  }
-  .eyebrow {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--ink-tertiary);
-    margin-bottom: 12px;
   }
   .hero h1 {
     font-size: clamp(30px, 4.2vw, 52px);
@@ -186,25 +139,13 @@
     background-clip: text;
     -webkit-text-fill-color: transparent;
   }
-  .hero p {
-    margin: 12px auto 0;
-    max-width: 520px;
-    font-size: clamp(13px, 1.5vw, 17px);
-    line-height: 1.6;
-    font-weight: 400;
-    color: var(--ink-secondary);
-    letter-spacing: -0.01em;
-  }
   /* 向下滑动 + 分层视差入场 */
-  .eyebrow, .hero h1, .hero p, .stage-wrap, .footer {
+  .hero h1, .stage-wrap {
     opacity: 0;
     will-change: transform, opacity;
   }
-  body.revealed .eyebrow   { animation: parallaxIn .95s var(--ease) .08s forwards; --from: -18px; }
-  body.revealed .hero h1   { animation: parallaxIn 1.05s var(--ease) .16s forwards; --from: -42px; }
-  body.revealed .hero p    { animation: parallaxIn 1.05s var(--ease) .26s forwards; --from: -30px; }
-  body.revealed .stage-wrap{ animation: parallaxIn 1.2s var(--ease) .34s forwards; --from: -76px; }
-  body.revealed .footer    { animation: parallaxIn 1s var(--ease) .52s forwards; --from: -22px; }
+  body.revealed .hero h1  { animation: parallaxIn 1.05s var(--ease) .16s forwards; --from: -42px; }
+  body.revealed .stage-wrap{ animation: parallaxIn 1.2s var(--ease) .32s forwards; --from: -76px; }
   @keyframes parallaxIn {
     from { opacity: 0; transform: translateY(var(--from, -30px)); }
     to   { opacity: 1; transform: translateY(0); }
@@ -218,7 +159,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 4px 0 8px;
+    padding: 4px 0 clamp(20px, 3.4vh, 38px);
   }
   .stage-view {
     position: relative;
@@ -430,34 +371,15 @@
   }
   .dot.active { width: 22px; background: var(--ink); }
 
-  /* ---------- 底部 ---------- */
-  .footer {
-    position: relative;
-    z-index: 20;
-    padding: 12px 24px 14px;
-    text-align: center;
-    font-size: 12px;
-    color: var(--ink-tertiary);
-    letter-spacing: 0.01em;
-  }
-  .footer a { color: var(--ink-secondary); text-decoration: none; }
-  .footer a:hover { color: var(--accent); }
-  .hint {
-    margin-top: 7px;
-    font-size: 11px;
-    color: rgba(134,134,139,0.75);
-  }
-
   @media (max-width: 640px) {
     :root { --card-w: min(64vw, 280px); --radius: 12px; }
-    .nav-links { gap: 18px; font-size: 12px; }
-    .hero { padding-top: 18px; }
+    .hero { padding-top: 16px; }
     .controls { gap: 16px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .leaf, .intro, .intro-mark, .intro-line, .ambient,
-    .eyebrow, .hero h1, .hero p, .stage-wrap, .footer {
+    .hero h1, .stage-wrap {
       transition-duration: .01ms !important;
       animation-duration: .01ms !important;
     }
@@ -467,24 +389,14 @@
 <body>
 
   <div class="intro" id="intro" aria-hidden="true">
-    <div class="intro-mark" id="introMark"><span>你的名字</span></div>
+    <div class="intro-mark" id="introMark"><span>个人作品集</span></div>
     <div class="intro-line"></div>
   </div>
   <div class="ambient" id="ambient"></div>
 
-  <header class="topbar">
-    <div class="brand"><span class="brand-dot"></span><span id="brandName">你的名字</span></div>
-    <nav class="nav-links">
-      <a href="#works">作品</a>
-      <a href="#" id="contactLink">联系</a>
-    </nav>
-  </header>
-
   <main id="works">
     <section class="hero">
-      <div class="eyebrow" id="eyebrow">PORTFOLIO · 2026</div>
-      <h1 id="siteName">你的名字</h1>
-      <p id="siteIntro">用影像与设计，记录值得被看见的瞬间。<br>这里收藏着我的一些作品与灵感。</p>
+      <h1 id="siteName">个人作品集</h1>
     </section>
 
     <section class="stage-wrap">
@@ -502,14 +414,9 @@
     </section>
   </main>
 
-  <footer class="footer">
-    <span id="footerText">© 2026 你的名字</span> · <a id="mailLink" href="mailto:hello@example.com">hello@example.com</a>
-    <div class="hint">左右拖动 · 滚轮 · ← → 将卡片收回圆环、旋转并抽出下一张 · 点击卡片直接切换</div>
-  </footer>
-
 <script>
 /* ============================================================
-   配置区：修改这里即可替换网站名称、简介与作品图片
+   配置区：修改这里即可替换网站名称与作品图片
    图片：把照片放进 images/ 目录，然后在 works 里加一行
    { title: "作品名", image: "images/文件名.png" }
    每张卡片是一张对折卡：左右两扇各显示同一张图片的一半，
@@ -517,11 +424,7 @@
    与均分角度，无需改动 CSS。
    ============================================================ */
 const SITE = {
-  brand: "你的名字",
-  eyebrow: "PORTFOLIO · 2026",
-  name: "你的名字",
-  intro: "用影像与设计，记录值得被看见的瞬间。<br>这里收藏着我的一些作品与灵感。",
-  email: "hello@example.com",
+  name: "个人作品集",
   works: [
     { title: "首页",   image: "images/首页.png" },
     { title: "搜索",   image: "images/搜索.png" },
@@ -535,30 +438,17 @@ const SITE = {
   ]
 };
 
-/* ---------- 填充静态文案 ---------- */
-document.getElementById("brandName").textContent = SITE.brand;
-document.querySelector("#introMark span").textContent = SITE.brand;
-document.getElementById("eyebrow").textContent = SITE.eyebrow;
+/* ---------- 填充站点名称 ---------- */
+document.querySelector("#introMark span").textContent = SITE.name;
 document.getElementById("siteName").textContent = SITE.name;
-document.getElementById("siteIntro").innerHTML = SITE.intro;
-document.getElementById("footerText").textContent = "© " + new Date().getFullYear() + " " + SITE.brand;
-const mailLink = document.getElementById("mailLink");
-mailLink.textContent = SITE.email;
-mailLink.href = "mailto:" + SITE.email;
-document.getElementById("contactLink").addEventListener("click", (e) => {
-  e.preventDefault();
-  window.location.href = "mailto:" + SITE.email;
-});
-document.title = SITE.name + " · 个人作品集";
+document.title = SITE.name;
 
 /* ---------- 构建对折图片卡片（每张卡 = 左右两扇叶子） ---------- */
 const stage = document.getElementById("stage");
 const stageView = document.getElementById("stageView");
 const stageWrap = document.querySelector(".stage-wrap");
-const topbarBox = document.querySelector(".topbar");
 const heroBox = document.querySelector(".hero");
 const controlsBox = document.querySelector(".controls");
-const footerBox = document.querySelector(".footer");
 const orbit = document.getElementById("orbit");
 const orbitPath = document.getElementById("orbitPath");
 const dotsBox = document.getElementById("dots");
@@ -630,10 +520,11 @@ const CAM_DIST = 0.94;      // 相机到环前缘卡平面的距离（卡宽倍�
 const RING_DIM_SCALE = 0.76;    // 展示卡抽出时，环上其余卡片缩小到的比例
 const RING_DIM_OPACITY = 0.52;  // 展示卡抽出时，环上其余卡片保留的不透明度比例
 const HERO_W_RATIO = 0.86;      // 展示卡最大宽度占可用宽度的比例（窄屏由宽度决定大小，同时给环留出露出的边）
-const HERO_RING_RATIO = 0.90;   // 展示卡宽度不超过缩小后环宽的 90%，保证四周仍能看到环
-const OMEGA_DRAW = 14;          // 抽出展示的临界阻尼弹簧刚度：越大越快（约 0.6s 到位）
-const OMEGA_RETURN = 24;        // 收回圆环的弹簧刚度：略快，约 0.35s 到位
-const OMEGA_DRAG = 28;          // 拖动开始时收回展示卡的弹簧刚度
+const HERO_RING_RATIO = 0.75;   // 展示卡宽度不超过缩小后环宽的 75%，让四周露出的对折卡片清晰可辨，保留“从环中抽出”的层次
+const DRAW_MS = 780;            // 抽出展示的时长：p 匀速推进，缓动由 poseFor 的五次平滑完成（慢起—加速—缓落）
+const RETURN_MS = 460;          // 从静止展示收回圆环的时长
+const OMEGA_RETURN = 20;        // 抽出/收回中途被打断时，接管收回的临界阻尼弹簧角频率
+const OMEGA_DRAG = 26;          // 拖动开始时收回展示卡的临界阻尼弹簧角频率
 
 const G = {
   Rx: 0, Rz: 0, cw: 0, ch: 0, sinE: 0, cosE: 0, P: 1200, fit: 1, halfSpan: 0,
@@ -643,14 +534,21 @@ const G = {
 let angle = 0;              // 连续角度（单位：卡片数）；旋转动画与拖动都作用于它
 let target = 0;             // 最终要停到的整数角度（即要抽出展示的那张卡）
 let pull = 1;               // 中央卡片“抽出”程度 0~1：1 = 已抽到镜头前展示，0 = 在环内
+let pullVel = 0;            // 当前抽出速度（每秒），供中途打断时弹簧无缝接管
 let phase = "idle";         // idle 展示中 | return 收回中 | spin 旋转中 | draw 抽出中 | drag 拖动中
 let snap = null;            // 旋转缓动 { from, to, t0, dur }
-let spring = null;          // 抽出/收回弹簧 { target, omega, v, last }
+let spring = null;          // 临界阻尼弹簧 { target, omega, last }
+let tween = null;           // 匀速时间轴 { from, to, t0, dur }，缓动曲线在姿态插值中完成
 let rafId = null;
 
 function smoothstep(a, b, x) {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
+}
+/* 五次平滑阶跃：起止处的加速度也为 0，比 smoothstep 多一阶连续，消除过渡两端的细微顿挫 */
+function smootherstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * t * (t * (t * 6 - 15) + 10);
 }
 
 // 把差值环绕到 (-N/2, N/2]，让每张卡总取最近的一侧
@@ -685,13 +583,13 @@ function ringPose(d, g) {
    - 最靠近中央的那张叠加“抽出”因子 e：沿机位方向被提出圆环、摆正，并在成相平面 z=0 上等比放大；
      抽到终点时 depth = 0、lean = 0、yaw = 0，透视比恒为 1，因此展示卡完全没有透视变形。
    - 其余环上卡片由 dip 驱动：展示卡越靠前，它们越小、越淡；收回时又平滑恢复原尺寸与亮度。
-   - e 与 dip 都经过 smoothstep，并配合对数缩放，让“透视 → 正视”的过渡起止柔和、放大速度均匀。 */
+   - e 与 dip 都经过五次平滑阶跃（smootherstep），并配合对数缩放，让“透视 → 正视”的过渡起止柔和、放大速度均匀。 */
 function poseFor(d, g, pullAmt) {
   const r = ringPose(d, g);
   const p = Math.max(0, Math.min(1, pullAmt));
-  const eRaw = p * (1 - smoothstep(0, 0.44, Math.abs(d)));
-  const e = smoothstep(0, 1, eRaw);
-  const dip = smoothstep(0, 1, p);
+  const t = smootherstep(0, 1, p);
+  const e = t * (1 - smootherstep(0, 0.44, Math.abs(d)));
+  const dip = t;
   const rest = 1 - e;
   const heroScale = Math.exp(Math.log(Math.max(1, g.heroScale)) * e);
   const ringScale = 1 - (1 - RING_DIM_SCALE) * dip * rest;
@@ -781,17 +679,16 @@ function measure() {
   const padX = 16, padY = 12;
   const availW = Math.max(240, stage.clientWidth - 12);
 
-  // 舞台纵向可用高度：顶栏 + 标题区 + 舞台区上内边距之外，再扣除控件、圆点、页脚与舞台下内边距
+  // 舞台纵向可用高度：标题区 + 舞台区上内边距之外，再扣除控件、圆点与舞台下内边距
   const wrapStyle = getComputedStyle(stageWrap);
   const topOffset =
-    topbarBox.offsetHeight + heroBox.offsetHeight + (parseFloat(wrapStyle.paddingTop) || 0);
+    (heroBox ? heroBox.offsetHeight : 0) + (parseFloat(wrapStyle.paddingTop) || 0);
   const controlsMargin = controlsBox ? (parseFloat(getComputedStyle(controlsBox).marginTop) || 0) : 0;
   const dotsMargin = dotsBox ? (parseFloat(getComputedStyle(dotsBox).marginTop) || 0) : 0;
   const reserve =
     (parseFloat(wrapStyle.paddingBottom) || 0) +
     (controlsBox ? controlsBox.offsetHeight + controlsMargin : 50) +
-    (dotsBox ? dotsBox.offsetHeight + dotsMargin : 16) +
-    (footerBox ? footerBox.offsetHeight : 70) + 4;
+    (dotsBox ? dotsBox.offsetHeight + dotsMargin : 16) + 4;
   const availH = Math.max(240, window.innerHeight - topOffset - reserve);
 
   // 1) 先单独适配圆环本身：展示卡抽出时环上的卡片会缩小，所以环不需要为展示卡的尺寸让位
@@ -879,8 +776,8 @@ function render() {
 
     const { slot, left, right, back } = item;
     slot.style.transform =
-      `translate3d(${pose.x.toFixed(2)}px, ${pose.y.toFixed(2)}px, ${pose.depth.toFixed(2)}px) ` +
-      `rotateY(${pose.yaw.toFixed(2)}deg) rotateX(${pose.lean.toFixed(2)}deg) scale(${pose.scale.toFixed(4)})`;
+      `translate3d(${pose.x.toFixed(3)}px, ${pose.y.toFixed(3)}px, ${pose.depth.toFixed(3)}px) ` +
+      `rotateY(${pose.yaw.toFixed(3)}deg) rotateX(${pose.lean.toFixed(3)}deg) scale(${pose.scale.toFixed(5)})`;
     slot.style.zIndex = String(Math.round(1000 + pose.depth + e * 3000));
     slot.classList.toggle("is-pulled", e > 0.001);
     slot.style.setProperty("--shade", foldT.toFixed(3));
@@ -917,26 +814,48 @@ function render() {
 }
 
 /* ---------- 切换编排：收回卡片 → 圆环旋转 → 抽出新卡片 ---------- */
-const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/* 五次缓入缓出：首尾速度与加速度同时归零，圆环起转、停下都没有“急停”感 */
+const easeInOut = (t) => (t < 0.5 ? 16 * t * t * t * t * t : 1 - Math.pow(-2 * t + 2, 5) / 2);
 
 function spinDur(dist) {
-  return reduceMotion ? 1 : Math.min(1350, 540 + 440 * Math.sqrt(dist));
+  return reduceMotion ? 1 : Math.min(1400, 560 + 420 * Math.sqrt(dist));
 }
 
-/* 抽出/收回用临界阻尼弹簧驱动（解析解，任意帧率稳定，且中途打断时速度连续，不会顿挫） */
-function drivePull(to, omega) {
+/* 匀速时间轴：pull 从 from 匀顺地推到 to，缓动曲线由 poseFor 的五次平滑阶跃提供，
+   起止速度与加速度都为 0，整体呈“慢起—加速—缓落”的 S 形；可随时被弹簧无缝接管 */
+function startTween(to, ms) {
   if (reduceMotion) {
     pull = to;
+    pullVel = 0;
+    tween = null;
     spring = null;
-    return true;
+    return;
   }
-  spring = {
-    target: to,
-    omega,
-    v: spring ? spring.v : 0,
-    last: performance.now()
-  };
-  return false;
+  spring = null;
+  const dur = Math.max(1, ms * Math.abs(to - pull));
+  tween = { from: pull, to, t0: performance.now(), dur };
+  pullVel = (to - pull) / (dur / 1000);
+}
+
+/* 临界阻尼弹簧：只在运动中被打断时接管（继承当前的 pull 与 pullVel，衔接处速度连续）。
+   每帧按不超过 4ms 的子步做半隐式积分，任意帧率下都稳定 */
+function startSpring(to, omega) {
+  if (reduceMotion) {
+    pull = to;
+    pullVel = 0;
+    spring = null;
+    tween = null;
+    return;
+  }
+  tween = null;
+  spring = { target: to, omega, last: performance.now() };
+}
+
+/* 一次抽出/收回结束：收回完成则接着旋转，抽出完成则进入静止展示 */
+function finishPull() {
+  pullVel = 0;
+  if (phase === "return") startSpin(target);
+  else if (phase === "draw") phase = "idle";
 }
 
 function frame(now) {
@@ -945,16 +864,26 @@ function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - spring.last) / 1000));
     spring.last = now;
     const w = spring.omega;
-    const a = pull - spring.target;          // 相对目标的位移
-    const b = spring.v + w * a;              // 临界阻尼解析解系数
-    const decay = Math.exp(-w * dt);
-    pull = spring.target + (a + b * dt) * decay;
-    spring.v = (b - w * (a + b * dt)) * decay;
-    if (Math.abs(pull - spring.target) < 0.0012 && Math.abs(spring.v) < 0.012) {
+    const w2 = w * w;
+    const steps = Math.max(1, Math.ceil(dt / 0.004));
+    const h = dt / steps;
+    for (let k = 0; k < steps; k++) {
+      const acc = -w2 * (pull - spring.target) - 2 * w * pullVel;
+      pullVel += acc * h;
+      pull += pullVel * h;
+    }
+    if (Math.abs(pull - spring.target) < 0.001 && Math.abs(pullVel) < 0.01) {
       pull = spring.target;
       spring = null;
-      if (phase === "return") startSpin(target);
-      else if (phase === "draw") phase = "idle";
+      finishPull();
+    }
+  } else if (tween) {
+    const t = Math.max(0, Math.min(1, (now - tween.t0) / tween.dur));
+    pull = tween.from + (tween.to - tween.from) * t;
+    if (t >= 1) {
+      pull = tween.to;
+      tween = null;
+      finishPull();
     }
   }
   if (snap) {
@@ -967,7 +896,7 @@ function frame(now) {
     }
   }
   render();
-  if (!rafId && (snap || spring)) rafId = requestAnimationFrame(frame);
+  if (!rafId && (snap || spring || tween)) rafId = requestAnimationFrame(frame);
 }
 
 function kick() {
@@ -991,7 +920,41 @@ function startSpin(to) {
 /* 把停在前方的卡片抽出圆环：向镜头平移、摆正并等比放大，同时环上其他卡片缩小淡出 */
 function startDraw() {
   phase = "draw";
-  if (drivePull(1, OMEGA_DRAW)) phase = "idle";
+  if (reduceMotion) {
+    pull = 1;
+    pullVel = 0;
+    spring = null;
+    tween = null;
+    phase = "idle";
+    return;
+  }
+  startTween(1, DRAW_MS);
+  kick();
+}
+
+/* 把当前展示卡收回圆环：静止时用缓动时间轴；若正处于抽出/弹簧运动中，则交给弹簧继承速度接管 */
+function retractToRing() {
+  phase = "return";
+  if (reduceMotion) {
+    pull = 0;
+    pullVel = 0;
+    spring = null;
+    tween = null;
+    startSpin(target);
+    return;
+  }
+  if (spring) {
+    spring.target = 0;
+    spring.omega = OMEGA_RETURN;
+  } else if (tween) {
+    startSpring(0, OMEGA_RETURN);
+  } else if (pull > 0.001) {
+    startTween(0, RETURN_MS);
+  } else {
+    pull = 0;
+    startSpin(target);
+    return;
+  }
   kick();
 }
 
@@ -1009,10 +972,8 @@ function goTo(to) {
     return;
   }
   if (phase === "return") return;       // 收回完成后会直接旋向最新的 target
-  if (pull > 0.001 || spring) {         // idle / draw：先把展示卡收回圆环
-    phase = "return";
-    if (drivePull(0, OMEGA_RETURN)) startSpin(target);
-    else kick();
+  if (spring || tween || pull > 0.001) {   // idle / draw：先把展示卡收回圆环
+    retractToRing();
   } else {
     startSpin(to);
   }
@@ -1059,10 +1020,12 @@ function stepPx() {
 }
 
 function retractForDrag() {
+  if (reduceMotion) { pull = 0; pullVel = 0; spring = null; tween = null; return; }
   if (spring && spring.target === 0) { spring.omega = OMEGA_DRAG; kick(); return; }
-  if (pull <= 0.001 && !spring) return;
-  drivePull(0, OMEGA_DRAG);
-  kick();
+  if (spring || tween || pull > 0.001) {
+    startSpring(0, OMEGA_DRAG);
+    kick();
+  }
 }
 
 stage.addEventListener("pointerdown", (e) => {
@@ -1118,10 +1081,8 @@ function endDrag() {
     // 展示卡还在收回途中：等它归位后由 frame() 接续旋转
     phase = "return";
     kick();
-  } else if (pull > 0.001 || spring) {
-    phase = "return";
-    if (drivePull(0, OMEGA_RETURN)) startSpin(to);
-    else kick();
+  } else if (spring || tween || pull > 0.001) {
+    retractToRing();
   } else {
     startSpin(to);
   }
